@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mock Test Professional</title>
+    
+    <!-- Kerakli kutubxonalar -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
+
+    <style>
+        :root {
+            --primary: #248bcf;
+            --success: #28a745;
+            --bg: #f0f2f5;
+            --card-bg: #ffffff;
+            --text: #333;
+            --border: #e0e0e0;
+        }
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px 10px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+        h3 { 
+            text-align: center; 
+            color: var(--primary); 
+            margin-bottom: 25px; 
+            font-size: 24px;
+        }
+        .q-row {
+            display: flex; 
+            align-items: center; 
+            padding: 12px 0; 
+            border-bottom: 1px solid var(--border); 
+            gap: 15px;
+        }
+        .q-num {
+            font-weight: bold; 
+            min-width: 30px; 
+            color: #666;
+        }
+        .options-container {
+            display: flex; 
+            flex-wrap: wrap; 
+            gap: 8px;
+        }
+        .opt-btn {
+            min-width: 40px; 
+            height: 40px; 
+            border: 2px solid var(--border); 
+            border-radius: 8px; 
+            background: white; 
+            cursor: pointer; 
+            font-weight: 600;
+        }
+        .opt-btn.active {
+            background: var(--primary); 
+            color: white; 
+            border-color: var(--primary); 
+            transform: scale(1.05);
+        }
+        math-field {
+            width: 100%; 
+            padding: 8px; 
+            border-radius: 8px; 
+            border: 1px solid var(--border); 
+            background: #fafafa; 
+            font-size: 18px;
+        }
+        .submit-btn {
+            width: 100%; 
+            padding: 16px; 
+            background: var(--success); 
+            color: white; 
+            border: none; 
+            border-radius: 12px; 
+            font-size: 18px; 
+            font-weight: bold; 
+            margin-top: 30px; 
+            cursor: pointer;
+        }
+        .submit-btn:hover {
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h3>Mock Test Javoblarini belgilang</h3>
+    <div id="timer" style="text-align: center; color: #e74c3c; font-size: 20px; font-weight: bold; margin-bottom: 20px;"></div>
+    <div id="test-form"></div>
+    <button class="submit-btn" onclick="sendToBot()">Javoblarni yuborish</button>
+</div>
+
+<script>
+    // Telegram Web App ulash
+    let tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    const form = document.getElementById('test-form');
+
+    // 1–32 (A B C D)
+    for(let i=1; i<=32; i++) createMCQ(i, ['A','B','C','D']);
+
+    // 33–35 (A B C D E F)
+    for(let i=33; i<=35; i++) createMCQ(i, ['A','B','C','D','E','F']);
+
+    // 36–45 (har biri a va b yozma javoblar)
+    for(let i=36; i<=45; i++) createDoubleMathInput(i);
+
+    // Variantli test yaratish funksiyasi
+    function createMCQ(num, options) {
+        let div = document.createElement('div');
+        div.className = 'q-row';
+        let html = `<span class="q-num">${num}.</span><div class="options-container" id="q${num}">`;
+        options.forEach(opt => {
+            html += `<button class="opt-btn" onclick="selectOpt(this,${num})">${opt}</button>`;
+        });
+        html += `</div>`;
+        div.innerHTML = html;
+        form.appendChild(div);
+    }
+
+    // Variantni tanlash funksiyasi
+    function selectOpt(btn, num){
+        let parent = document.getElementById(`q${num}`);
+        Array.from(parent.children).forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    // Yozma test (a va b) yaratish funksiyasi
+    function createDoubleMathInput(num){
+        let div = document.createElement('div');
+        div.className = 'q-row';
+        div.style.flexDirection = 'column';
+        div.innerHTML = `
+            <span class="q-num" style="align-self:flex-start;">${num}. a) Javob:</span>
+            <math-field id="q${num}a" virtual-keyboard-mode="onfocus"></math-field>
+            <span class="q-num" style="align-self:flex-start;">${num}. b) Javob:</span>
+            <math-field id="q${num}b" virtual-keyboard-mode="onfocus"></math-field>`;
+        form.appendChild(div);
+    }
+
+    // Natija kartasini chiqarish funksiyasi
+    function showResultCard(codeText) {
+        // Base64 formatiga o'tkazish
+        //const compressedCode = btoa(codeText);
+        const binaryWithPrefix = '1' + codeText;
+        const compressedCode = BigInt('0b' + binaryWithPrefix).toString(36); 
+
+        document.body.innerHTML = `
+            <style>
+              .card {
+                background: #ffffff;
+                padding: 25px;
+                border-radius: 12px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+                max-width: 350px;
+                margin: 50px auto;
+                text-align: center;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+              }
+              .icon {
+                font-size: 40px;
+                margin-bottom: 10px;
+              }
+              .card h1 {
+                font-size: 20px;
+                color: #2f3640;
+                margin-bottom: 20px;
+              }
+              .code-box {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                background: #f1f2f6;
+                padding: 10px 15px;
+                border-radius: 8px;
+                border: 1px solid #dcdde1;
+                margin-bottom: 15px;
+              }
+              .code-text {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                max-width: 180px;
+                font-family: monospace;
+                font-size: 15px;
+                font-weight: bold;
+                color: #2f3640;
+              }
+              .copy-btn {
+                background: #4cd137;
+                color: white;
+                border: none;
+                padding: 6px 12px;
+                border-radius: 4px;
+                cursor: pointer;
+                font-weight: bold;
+                flex-shrink: 0;
+                margin-left: 8px;
+              }
+              .copy-btn:hover {
+                background: #44bd32;
+              }
+              .alert {
+                font-size: 14px;
+                color: #718093;
+                margin-bottom: 0;
+              }
+              .close-btn {
+                width: 100%;
+                margin-top: 15px;
+                padding: 10px;
+                background: #e74c3c;
+                color: white;
+                border: none;
+                border-radius: 5px;
+                font-weight: bold;
+                cursor: pointer;
+              }
+              .close-btn:hover {
+                background: #c0392b;
+              }
+            </style>
+
+            <div class="card">
+                <div class="icon">🔑</div>
+                <h1>Sizning Shaxsiy Kodingiz</h1>
+                
+                <div class="code-box">
+                    <span class="code-text" id="myCode">${compressedCode}</span>
+                    <button class="copy-btn" onclick="copyCode()">Nusxalash</button>
+                </div>
+
+                <p class="alert">Ushbu kodni botga yuboring!</p>
+                <button class="close-btn" onclick="window.Telegram.WebApp.close()">Ilovani yopish</button>
+            </div>
+        `;
+    }
+
+    // Nusxalash tugmasi
+    function copyCode() {
+        const codeText = document.getElementById("myCode").innerText;
+        navigator.clipboard.writeText(codeText).then(() => {
+            const btn = document.querySelector(".copy-btn");
+            btn.innerText = "Nusxalandi! ✓";
+            btn.style.backgroundColor = "#27ae60";
+            setTimeout(() => {
+                btn.innerText = "Nusxalash";
+                btn.style.backgroundColor = "#4cd137"; 
+            }, 2000);
+        });
+    }
+
+    // Javoblarni serverga jo'natish va tekshirish
+    async function sendToBot(){
+        let results = {};
+
+        // 1–35 Variantli testlar yig'ib olinadi
+        for(let i = 1; i <= 35; i++){
+            let el = document.getElementById(`q${i}`);
+            let active = el.querySelector('.active');
+            results[i] = active ? active.innerText.trim() : "";
+        }
+
+        // 36–45 a va b yozma javoblar yig'ib olinadi
+        for(let i = 36; i <= 45; i++){
+            let valA = document.getElementById(`q${i}a`).value;
+            let valB = document.getElementById(`q${i}b`).value;
+            
+            results[`${i}a`] = valA ? valA.trim() : "";
+            results[`${i}b`] = valB ? valB.trim() : "";
+        }
+
+        const url = "https://test-82a8a-default-rtdb.firebaseio.com/results.json";
+        
+        try {
+            // Javoblarni tortib olish
+            const res = await fetch("https://raw.githubusercontent.com/UPL-ANIME/bazemath/refs/heads/main/correctanwers");
+            const tj = await res.text();
+            const jt = JSON.parse(tj);
+            
+            let li = [];
+            let cd = "";
+            
+            // Ketma-ketlik kalitlari (jami 55 ta savol bazasi)
+            let keySequence = [];
+            for (let i = 1; i <= 35; i++) keySequence.push(i.toString());
+            for (let i = 36; i <= 45; i++) {
+                keySequence.push(`${i}a`);
+                keySequence.push(`${i}b`);
+            }
+
+            // O'quvchi kiritgan javoblarni GitHub'dagi fayl bilan bittadan solishtirish
+            keySequence.forEach((key, index) => {
+                let userAns = results[key];
+                
+                // Bazada tartib raqam (1,2... 36, 37) yozilgan bo'lsa 'index + 1' ni,
+                // kalit so'z ('36a', '36b') qilib yozilgan bo'lsa jt[key] ni oladi.
+                let correctAns = (jt[key] !== undefined) ? jt[key] : jt[index + 1];
+
+                // Agar foydalanuvchi umuman bo'sh qoldirgan bo'lsa (yoki xato bo'lsa) -> 0 yoziladi
+                if (userAns && userAns !== "" && String(correctAns).trim() === String(userAns).trim()) {
+                    li.push("1");
+                    cd += "1";
+                } else {
+                    li.push("0");
+                    cd += "0";
+                }
+            });
+            
+            // Firebase ga natijani 1 va 0 ko'rinishida jo'natish
+            await fetch(url, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(li)
+            });
+            
+            // Ekranga parolni chiqarish
+            showResultCard(cd);
+            
+        } catch (error) {
+            alert("Xatolik yuz berdi: " + error.message);
+        }
+    }
+
+    // Vaqtni tekshirish va taymer mantig'i
+    let deadline = null;
+    let timerInterval = null;
+    let isInitialCheck = true;
+
+    async function fetchTimeAndStartTimer() {
+        try {
+            const res = await fetch("https://raw.githubusercontent.com/UPL-ANIME/bazemath/refs/heads/main/time");
+            const timeText = await res.text();
+            let timeString = timeText.trim();
+            
+            if (/^\d+$/.test(timeString)) {
+                deadline = parseInt(timeString);
+                if (timeString.length === 10) deadline *= 1000;
+            } else {
+                deadline = new Date(timeString).getTime();
+            }
+            
+            if (!isNaN(deadline)) {
+                checkTime();
+                timerInterval = setInterval(checkTime, 1000);
+            }
+        } catch (error) {
+            console.error("Vaqtni yuklashda xatolik:", error);
+        }
+    }
+
+    function checkTime() {
+        if (!deadline) return;
+        const now = new Date().getTime();
+        const distance = deadline - now;
+        const timerEl = document.getElementById("timer");
+
+        if (distance <= 0) {
+            clearInterval(timerInterval);
+            if (isInitialCheck) {
+                document.body.innerHTML = `<div class="container"><h3 style="color:red">Test ishlash vaqti tugagan! Testni ishlash imkonsiz.</h3></div>`;
+            } else {
+                if (timerEl) timerEl.innerHTML = "Vaqt tugadi! Javoblar avtomatik yuborilmoqda...";
+                sendToBot();
+            }
+        } else {
+            isInitialCheck = false;
+            const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+            if (timerEl) {
+                timerEl.innerHTML = `Qolgan vaqt: ${hours > 0 ? hours + ':' : ''}${minutes < 10 ? '0' : ''}${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+            }
+        }
+    }
+
+    fetchTimeAndStartTimer();
+</script>
+
+</body>
+</html>
